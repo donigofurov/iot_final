@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "author": "Smart Doorbell",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-ssd1306",
+      "id": "oled1",
+      "top": -140,
+      "left": 140,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 220,
+      "left": -150,
+      "attrs": { "color": "green", "label": "DOORBELL (touch)" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 60,
+      "left": 230,
+      "attrs": { "color": "yellow" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 140,
+      "left": 180,
+      "attrs": { "value": "220" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "bz1",
+      "top": 160,
+      "left": 290,
+      "attrs": { "volume": "0.2" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "oled1:SDA", "esp:21", "blue", [] ],
+    [ "oled1:SCL", "esp:22", "orange", [] ],
+    [ "oled1:VCC", "esp:3V3", "red", [] ],
+    [ "oled1:GND", "esp:GND.2", "black", [] ],
+
+    [ "btn1:1.l", "esp:25", "green", [] ],
+    [ "btn1:2.l", "esp:GND.1", "black", [] ],
+
+    [ "esp:26", "r1:1", "yellow", [] ],
+    [ "r1:2", "led1:A", "yellow", [] ],
+    [ "led1:C", "esp:GND.3", "black", [] ],
+
+    [ "bz1:2", "esp:27", "purple", [] ],
+    [ "bz1:1", "esp:GND.3", "black", [] ]
+  ],
+  "dependencies": {}
+}

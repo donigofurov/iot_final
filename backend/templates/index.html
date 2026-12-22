@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Smart Doorbell Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f1420; --card: #171e2e; --line: #26304a; --text: #e8ecf5; --muted: #8b96b0;
+      --idle: #3ecf8e; --ring: #ff9f43; --reply: #4da3ff; --danger: #ff5d6c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 1.4rem; margin: 0; letter-spacing: .02em; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      font-size: .78rem; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+      color: var(--muted); display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .ok .dot { background: var(--idle); } .bad .dot { background: var(--danger); }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+    .label { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+    .status { display: flex; align-items: center; gap: 16px; margin-top: 10px; }
+    .bell {
+      width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+      font-size: 30px; background: #1f2840; transition: background .3s;
+    }
+    .status-text { font-size: 2rem; font-weight: 700; }
+    .s-Idle .status-text { color: var(--idle); }
+    .s-Ringing .status-text { color: var(--ring); }
+    .s-Ringing .bell { background: rgba(255,159,67,.18); animation: pulse 1s infinite; }
+    .s-Replied .status-text { color: var(--reply); }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(255,159,67,.6); transform: rotate(-12deg); }
+      50% { transform: rotate(12deg); }
+      100% { box-shadow: 0 0 0 18px rgba(255,159,67,0); transform: rotate(-12deg); }
+    }
+    .meta { margin-top: 14px; color: var(--muted); font-size: .92rem; line-height: 1.6; }
+    .meta b { color: var(--text); font-weight: 600; }
+
+    .actions { display: flex; flex-direction: column; gap: 12px; }
+    button {
+      font: inherit; border: 0; border-radius: 14px; cursor: pointer; color: #fff;
+      transition: transform .05s, filter .2s, opacity .2s;
+    }
+    button:active { transform: scale(.98); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .big {
+      background: linear-gradient(135deg, #ff6b6b, #ff9f43); padding: 22px 18px;
+      font-size: 1.05rem; font-weight: 700; line-height: 1.35; text-align: center;
+      box-shadow: 0 10px 30px rgba(255,107,107,.25);
+    }
+    .secondary { background: #2a3552; padding: 14px; font-weight: 600; }
+    .ghost { background: transparent; border: 1px dashed var(--line); color: var(--muted); padding: 10px; font-size: .85rem; }
+    .custom { display: flex; gap: 8px; }
+    .custom input {
+      flex: 1; min-width: 0; background: #0f1420; color: var(--text); border: 1px solid var(--line);
+      border-radius: 12px; padding: 12px; font: inherit;
+    }
+    .custom button { background: var(--reply); padding: 0 16px; font-weight: 600; }
+
+    .oled {
+      margin-top: 12px; background: #000; color: #9fe8ff; border-radius: 10px; padding: 14px;
+      font-family: ui-monospace, Consolas, monospace; font-size: .85rem; min-height: 70px;
+      border: 1px solid #222; white-space: pre-wrap;
+    }
+    .log { list-style: none; margin: 10px 0 0; padding: 0; max-height: 260px; overflow: auto; }
+    .log li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .9rem; display: flex; gap: 10px; }
+    .log time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .tag { font-size: .7rem; padding: 2px 6px; border-radius: 6px; background: #26304a; height: fit-content; }
+    .tag.ring { background: rgba(255,159,67,.2); color: var(--ring); }
+    .tag.reply { background: rgba(77,163,255,.2); color: var(--reply); }
+    .tag.reset { background: rgba(62,207,142,.2); color: var(--idle); }
+    .full { grid-column: 1 / -1; }
+    #toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+      background: #222c44; border: 1px solid var(--line); padding: 12px 18px; border-radius: 12px;
+      transition: transform .25s; max-width: 90vw;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    footer { margin-top: 18px; color: var(--muted); font-size: .78rem; text-align: center; }
+    code { color: #b9c6e4; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔔 Smart Doorbell</h1>
+    <div class="chips">
+      <span class="chip" id="chip-mqtt"><span class="dot"></span>MQTT</span>
+      <span class="chip" id="chip-tg"><span class="dot"></span>Telegram</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card s-Idle" id="status-card">
+      <div class="label">Door status</div>
+      <div class="status">
+        <div class="bell">🔔</div>
+        <div class="status-text" id="status">Idle</div>
+      </div>
+      <div class="meta">
+        Last ring: <b id="last-ring">never</b><br>
+        <span id="last-ring-ago"></span>
+        Rings this session: <b id="ring-count">0</b>
+      </div>
+      <div class="label" style="margin-top:16px">Door screen shows</div>
+      <div class="oled" id="oled">SMART DOORBELL
+Ready - Tap to Ring</div>
+    </section>
+
+    <section class="card">
+      <div class="label">Reply to visitor</div>
+      <div class="actions" style="margin-top:12px">
+        <button class="big" id="btn-busy">{{ busy_message }}</button>
+        <button class="secondary" id="btn-wait">{{ wait_message }}</button>
+        <div class="custom">
+          <input id="custom-msg" maxlength="120" placeholder="Custom message (optional)">
+          <button id="btn-custom">Send</button>
+        </div>
+        <button class="ghost" id="btn-test">Simulate a ring (test)</button>
+      </div>
+    </section>
+
+    <section class="card full">
+      <div class="label">Activity</div>
+      <ul class="log" id="log"><li><span style="color:var(--muted)">No events yet.</span></li></ul>
+    </section>
+  </div>
+
+  <footer>
+    Ring topic <code id="t-ring"></code> · Reply topic <code id="t-reply"></code>
+  </footer>
+</div>
+<div id="toast"></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  let lastRingSeen = null;
+
+  const fmtTime = (ts) => ts ? new Date(ts * 1000).toLocaleString() : "never";
+  const fmtClock = (ts) => new Date(ts * 1000).toLocaleTimeString();
+  function ago(ts) {
+    if (!ts) return "";
+    const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
+    if (s < 60) return `${s}s ago`;
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    return `${Math.floor(s / 3600)} h ago`;
+  }
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove("show"), 2500);
+  }
+  function setChip(el, ok, label) {
+    el.classList.toggle("ok", ok === true);
+    el.classList.toggle("bad", ok === false);
+    el.lastChild.textContent = label;
+  }
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function render(d) {
+    $("status").textContent = d.status;
+    $("status-card").className = `card s-${d.status}`;
+    $("last-ring").textContent = fmtTime(d.last_ring);
+    $("last-ring-ago").innerHTML = d.last_ring ? `(${ago(d.last_ring)})<br>` : "";
+    $("ring-count").textContent = d.ring_count;
+    $("t-ring").textContent = d.topics.ring;
+    $("t-reply").textContent = d.topics.reply;
+
+    setChip($("chip-mqtt"), d.mqtt_connected, d.mqtt_connected ? "MQTT connected" : "MQTT offline");
+    if (!d.telegram_enabled) setChip($("chip-tg"), null, "Telegram not configured");
+    else setChip($("chip-tg"), d.telegram_ok, d.telegram_ok === false ? "Telegram error" : "Telegram ready");
+
+    $("oled").textContent =
+      d.status === "Ringing" ? "Ringing...\nWaiting for reply" :
+      d.status === "Replied" ? `MESSAGE FROM OWNER\n${d.last_reply || ""}` :
+      "SMART DOORBELL\nReady - Tap to Ring";
+
+    ["btn-busy", "btn-wait", "btn-custom", "btn-test"].forEach((id) => $(id).disabled = !d.mqtt_connected);
+
+    $("log").innerHTML = d.events.length
+      ? d.events.map((e) =>
+          `<li><time>${fmtClock(e.ts)}</time><span class="tag ${e.kind}">${e.kind}</span><span>${escapeHtml(e.text)}</span></li>`
+        ).join("")
+      : '<li><span style="color:var(--muted)">No events yet.</span></li>';
+
+    if (lastRingSeen !== null && d.last_ring && d.last_ring !== lastRingSeen) {
+      toast("🔔 Someone rang the doorbell!");
+      document.title = "🔔 Ringing! - Smart Doorbell";
+    } else if (d.status !== "Ringing") {
+      document.title = "Smart Doorbell Dashboard";
+    }
+    lastRingSeen = d.last_ring || 0;
+  }
+
+  async function refresh() {
+    try {
+      const r = await fetch("/api/status", { cache: "no-store" });
+      render(await r.json());
+    } catch (e) {
+      setChip($("chip-mqtt"), false, "Server unreachable");
+    }
+  }
+
+  async function post(url, body, okMsg) {
+    try {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body || {}),
+      });
+      const d = await r.json();
+      toast(d.ok ? okMsg : `Failed: ${d.error}`);
+    } catch (e) {
+      toast("Failed: server unreachable");
+    }
+    refresh();
+  }
+
+  $("btn-busy").onclick = () => post("/api/reply", {}, "Reply sent to the door ✅");
+  $("btn-wait").onclick = () => post("/api/reply", { message: {{ wait_message|tojson }} }, "Reply sent to the door ✅");
+  $("btn-test").onclick = () => post("/api/test-ring", {}, "Test ring published");
+  $("btn-custom").onclick = () => {
+    const msg = $("custom-msg").value.trim();
+    if (!msg) return toast("Type a message first");
+    post("/api/reply", { message: msg }, "Custom reply sent ✅");
+    $("custom-msg").value = "";
+  };
+  $("custom-msg").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-custom").click(); });
+
+  refresh();
+  setInterval(refresh, 1000);
+</script>
+</body>
+</html>

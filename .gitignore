@@ -1,0 +1,5 @@
+.pio/
+.vscode/
+backend/.env
+backend/.venv/
+__pycache__/
